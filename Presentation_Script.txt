@@ -1,0 +1,277 @@
+================================================================
+  SMART RESUME SCREENING SYSTEM — PRESENTATION SCRIPT
+================================================================
+IILM University | HR Tech Project
+Estimated Duration: 10–12 minutes
+================================================================
+
+
+────────────────────────────────────────────
+SLIDE 1 — TITLE SLIDE
+────────────────────────────────────────────
+
+Good [morning/afternoon], everyone.
+
+Today I'll be presenting the Smart Resume Screening System — an
+end-to-end HR technology solution built for IILM University.
+
+This system uses Machine Learning to automatically screen and
+classify resumes, score candidates, and route them to the right
+departments — all while enforcing role-based access control so
+that the right people see the right information.
+
+The core stack is Flask on the backend, SQLite for persistence,
+and scikit-learn for the ML engine.
+
+Let's begin.
+
+
+────────────────────────────────────────────
+SLIDE 2 — PROJECT OVERVIEW
+────────────────────────────────────────────
+
+Let me start by explaining the problem we set out to solve.
+
+Traditional resume screening has three major pain points.
+
+First — Manual Screening. HR teams spend hours going through
+resumes one by one, without any consistent scoring criteria.
+This is slow, subjective, and error-prone.
+
+Second — Department Mismatch. When resumes are submitted, they
+often end up in the wrong department's inbox, wasting everyone's
+time.
+
+Third — No Access Control. Sensitive candidate data is often
+visible to all staff, regardless of their role, which is a
+privacy and governance concern.
+
+Our solution addresses all three. We built a Flask web application
+that automatically classifies resumes into departments using a
+trained ML model, scores candidates by keyword relevance, and
+enforces a three-tier role-based access system — with everything
+stored persistently in SQLite.
+
+
+────────────────────────────────────────────
+SLIDE 3 — SYSTEM ARCHITECTURE
+────────────────────────────────────────────
+
+Here is how the system is structured at a high level.
+
+On the left, we have three layers:
+- The Frontend — a single-page HTML and JavaScript UI served as
+  INDEX.html. This is where HR staff, HODs, and Admins interact
+  with the system.
+- Below that, the Flask REST API in app.py — this is the brain of
+  the application. It handles authentication, resume prediction,
+  user management, and result queries.
+- At the bottom, the ML Engine — comprising two serialized files:
+  vectorizer.pkl and model.pkl — which handle the actual
+  classification.
+
+On the right side, we have the supporting components:
+- The SQLite database, app.db, which stores users, resumes, and
+  department keywords.
+- A file storage directory for uploaded PDF and DOCX resumes.
+- And the Role-Based Access layer, which governs what each user
+  can see and do.
+
+All of these layers communicate through db.py — a clean database
+abstraction module that handles all queries and transactions.
+
+
+────────────────────────────────────────────
+SLIDE 4 — ML PIPELINE
+────────────────────────────────────────────
+
+Now let me walk you through how a resume is processed once it's
+uploaded.
+
+Step 1 — Upload. The user uploads a PDF or DOCX file through the
+frontend. For bulk uploads, a ZIP file containing multiple resumes
+is also supported.
+
+Step 2 — Text Extraction. The system parses the file using PyPDF2
+for PDFs and python-docx for Word documents, extracting the raw
+text content.
+
+Step 3 — TF-IDF Vectorization. The extracted text is transformed
+into a numerical feature vector using the pre-trained TF-IDF
+vectorizer loaded from vectorizer.pkl.
+
+Step 4 — Department Prediction. The feature vector is passed to
+the trained classifier in model.pkl, which predicts the most
+likely department — along with confidence probabilities for all
+departments.
+
+Step 5 — Scoring and Shortlisting. Two scores are then computed:
+- The Keyword Score counts how many department-specific keywords
+  appear in the resume. This is configurable per department.
+- The Relevance Score is a composite metric combining ML confidence
+  and keyword density. If this score meets or exceeds the threshold
+  — by default 0.5 — the candidate is automatically shortlisted.
+
+The system also extracts the candidate's name, skills, education,
+and years of experience and stores them in the database.
+
+
+────────────────────────────────────────────
+SLIDE 5 — ROLE-BASED ACCESS CONTROL
+────────────────────────────────────────────
+
+One of the most important features of this system is Role-Based
+Access Control — or RBAC.
+
+There are three roles:
+
+HR — the primary users of the system. HR staff can upload single
+or bulk resumes, view all results across all departments, export
+candidate data in CSV, Excel, or JSON format, manage keywords for
+any department, and delete resumes.
+
+HOD — the Head of Department. A HOD can also upload resumes and
+run predictions, but when viewing results, the system automatically
+scopes their view to only their own department. They cannot see
+candidates from other departments, and they can only view keywords
+— not edit them.
+
+ADMIN — the super user. An Admin has all HR permissions, plus the
+ability to create and delete user accounts, assign roles and
+departments, and view everything system-wide. One safeguard: an
+Admin cannot delete their own account.
+
+All sessions are managed through Flask's session mechanism, with
+password hashing for security.
+
+
+────────────────────────────────────────────
+SLIDE 6 — API ENDPOINTS
+────────────────────────────────────────────
+
+The system exposes a clean REST API, grouped into six categories.
+
+Auth endpoints handle sign-up, login, logout, and fetching the
+current user's profile.
+
+Prediction endpoints — POST /predict for a single resume and
+POST /predict/bulk for ZIP-based batch uploads.
+
+Resume endpoints allow listing all results with filtering and
+pagination, downloading a resume file by ID, deleting a resume,
+and exporting results in CSV, Excel, or JSON format.
+
+User management endpoints are restricted to ADMIN — for listing,
+creating, and deleting user accounts.
+
+Keyword endpoints allow HR and ADMIN to view and update
+department-specific keywords used in scoring.
+
+Finally, legacy admin routes are maintained for backward
+compatibility with earlier versions of the system, supporting
+the old login flow and shortlisted exports.
+
+
+────────────────────────────────────────────
+SLIDE 7 — DATABASE SCHEMA
+────────────────────────────────────────────
+
+The database has three tables, all in SQLite.
+
+The users table stores the id, name, email — which is unique —
+the hashed password, role, department, active status, and
+creation timestamp.
+
+The resumes table is the most comprehensive. It stores a UUID
+as the primary key, the original filename and file path, the
+predicted department, confidence score, keyword score, relevance
+score, shortlisted flag, and JSON-encoded skills, education, and
+experience data.
+
+The keywords table uses a composite primary key of department
+and keyword, making it easy to add or replace keyword sets per
+department.
+
+The key foreign key relationship is that resumes.uploaded_by
+references users.id — and if a user is deleted, this is set to
+NULL rather than cascading deletes.
+
+
+────────────────────────────────────────────
+SLIDE 8 — TECH STACK
+────────────────────────────────────────────
+
+Here is a summary of all the technologies used.
+
+For the backend framework, we use Flask 3.0.3 with flask-cors
+for cross-origin support.
+
+For machine learning and data processing, scikit-learn 1.5.2
+and numpy 1.26.4 power the classification engine.
+
+Resume parsing is handled by PyPDF2 for PDFs and python-docx
+for Word files. ZIP support enables bulk processing.
+
+The database layer uses Python's built-in SQLite3 module,
+wrapped in a custom db.py module that acts as a lightweight ORM.
+
+Exports are supported via openpyxl for Excel output, Python's
+stdlib csv module for CSV, and the built-in json module.
+
+Security is handled through Flask's session mechanism and
+bcrypt-based password hashing, with CORS configured via
+flask-cors.
+
+
+────────────────────────────────────────────
+SLIDE 9 — KEY FEATURES
+────────────────────────────────────────────
+
+To summarize the key capabilities of the system:
+
+- Automated ML classification routes each resume to the correct
+  department without any manual intervention.
+
+- Bulk upload via ZIP allows HR to process hundreds of resumes
+  in a single request.
+
+- Keyword scoring is fully configurable — HR teams can tune it
+  per department based on their hiring needs.
+
+- All resume files are stored on disk and can be retrieved by ID
+  at any time.
+
+- Session-based authentication with three access tiers ensures
+  data security and governance.
+
+- Shortlisted candidates can be exported directly to CSV, Excel,
+  or JSON for downstream use in HR systems.
+
+- The shortlist threshold can be recalculated dynamically —
+  there's no need to re-upload resumes when you want to adjust
+  the cutoff.
+
+- HOD scoping ensures that department heads only see their
+  candidates, preserving confidentiality across teams.
+
+
+────────────────────────────────────────────
+SLIDE 10 — THANK YOU / CONCLUSION
+────────────────────────────────────────────
+
+To conclude — the Smart Resume Screening System addresses a
+real problem in institutional hiring by combining Machine Learning,
+a well-structured REST API, and role-based access into a single,
+deployable Flask application.
+
+It reduces manual screening effort, ensures resumes reach the
+right department automatically, and gives organizations control
+over who can see what — all while keeping the setup simple with
+SQLite and standard Python libraries.
+
+Thank you for your time. I'm happy to take any questions.
+
+
+================================================================
+  END OF SCRIPT
+================================================================
